@@ -1,0 +1,29 @@
+name: APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o notes.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: actions/cache@v4
+        with:
+          path: app/debug.keystore
+          key: cle-signature
+      - run: |
+          test -f app/debug.keystore || keytool -genkeypair -keystore app/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Notes"
+      - run: gradle :app:assembleDebug
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk notes-flottantes.apk
+          gh release create "v${{ github.run_number }}" notes-flottantes.apk --title "Notes v${{ github.run_number }}" --notes "APK"
